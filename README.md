@@ -1,2 +1,0 @@
-# Resistor
-Calculator Resistor
