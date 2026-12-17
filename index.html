@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resistor Color Code Calculator</title>
+    <!-- Google Font: Roboto -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        surface: '#212529',
+                        elevated: '#343a40',
+                        'elevated-card': '#2b3035',
+                        muted: '#7D7D7D',
+                        bordercol: '#6C757D',
+                        resistorBg: '#d3b07c'
+                    },
+                    fontFamily: {
+                        sans: ['Roboto', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    borderRadius: {
+                        'btn': '3px',
+                        'card': '4px',
+                        'input': '4px'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #212529;
+            color: #FFFFFF;
+            font-family: 'Roboto', sans-serif;
+        }
+
+        /* Resistor Body Graphic Styling */
+        .resistor-lead {
+            background: linear-gradient(180deg, #8a8a8a 0%, #d6d6d6 50%, #686868 100%);
+        }
+        .resistor-body {
+            background: linear-gradient(180deg, #d3ad75 0%, #e6c58e 30%, #ce9f60 70%, #a67b40 100%);
+            border-radius: 8px;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.4), inset 0 -2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Custom Color Swatch Buttons */
+        .swatch-btn {
+            transition: transform 0.1s ease, outline 0.1s ease;
+        }
+        .swatch-btn:hover {
+            transform: scale(1.05);
+        }
+        .swatch-btn.selected {
+            outline: 2px solid #FFFFFF;
+            outline-offset: 2px;
+        }
+
+        /* Band Color Map CSS variables for rendering */
+        .color-black { background-color: #000000; color: #ffffff; }
+        .color-brown { background-color: #8B4513; color: #ffffff; }
+        .color-red { background-color: #dc3545; color: #ffffff; }
+        .color-orange { background-color: #fd7e14; color: #000000; }
+        .color-yellow { background-color: #ffc107; color: #000000; }
+        .color-green { background-color: #28a745; color: #ffffff; }
+        .color-blue { background-color: #007bff; color: #ffffff; }
+        .color-violet { background-color: #6f42c1; color: #ffffff; }
+        .color-grey { background-color: #6c757d; color: #ffffff; }
+        .color-white { background-color: #ffffff; color: #000000; }
+        .color-gold { background-color: #d4af37; color: #000000; }
+        .color-silver { background-color: #c0c0c0; color: #000000; }
+        .color-none { background-color: transparent; border: 1px dashed #7D7D7D; color: #ffffff; }
+
+        /* Custom Tabs */
+        .tab-btn {
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            border-bottom-color: #FFFFFF;
+            color: #FFFFFF;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-surface text-white flex flex-col justify-between p-3 sm:p-6 lg:p-8 w-full max-w-[1400px] mx-auto">
+
+    <!-- Header Section -->
+    <header class="mb-6 pb-4 border-b border-bordercol flex flex-col md:flex-row md:items-center justify-between gap-4 w-full">
+        <div>
+            <h1 class="text-[20px] font-bold tracking-tight text-white flex items-center gap-2">
+                <svg class="w-6 h-6 inline-block fill-current text-white shrink-0" viewBox="0 0 24 24">
+                    <path d="M2 12h4l2-5 3 10 3-10 2 5h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>RESISTOR COLOR CODE CALCULATOR</span>
+            </h1>
+            <p class="text-[14px] sm:text-[16px] text-muted font-normal mt-1">Interactive band decoder, reverse tolerance calculator & SMD lookup tool</p>
+        </div>
+        
+        <!-- Mode Tabs -->
+        <div class="flex flex-wrap sm:flex-nowrap bg-elevated-card rounded-card p-1 border border-bordercol/40 w-full md:w-auto">
+            <button id="tab-color" onclick="switchTab('color')" class="tab-btn active text-[13px] sm:text-[14px] flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-btn transition-all text-center">Color Band</button>
+            <button id="tab-reverse" onclick="switchTab('reverse')" class="tab-btn text-[13px] sm:text-[14px] flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-btn text-muted hover:text-white transition-all text-center">Reverse Lookup</button>
+            <button id="tab-smd" onclick="switchTab('smd')" class="tab-btn text-[13px] sm:text-[14px] flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-btn text-muted hover:text-white transition-all text-center">SMD Code</button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+
+        <!-- COLOR BAND CALCULATOR SECTION -->
+        <section id="section-color" class="lg:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+            
+            <!-- Left Panel: Interactive Visual & Controls -->
+            <div class="lg:col-span-7 flex flex-col gap-6 w-full">
+                
+                <!-- Band Selector Toggle -->
+                <div class="bg-elevated-card p-4 rounded-card border border-bordercol/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <span class="text-[15px] sm:text-[16px] font-medium text-white">Select Resistor Band Count:</span>
+                    <div class="grid grid-cols-4 gap-1.5 w-full sm:w-auto">
+                        <button onclick="setBands(3)" id="btn-3band" class="px-2.5 py-1.5 text-[13px] sm:text-[14px] rounded-btn border border-bordercol text-white hover:bg-white/10 text-center font-medium">3 Band</button>
+                        <button onclick="setBands(4)" id="btn-4band" class="px-2.5 py-1.5 text-[13px] sm:text-[14px] rounded-btn border border-bordercol bg-white text-surface font-bold text-center">4 Band</button>
+                        <button onclick="setBands(5)" id="btn-5band" class="px-2.5 py-1.5 text-[13px] sm:text-[14px] rounded-btn border border-bordercol text-white hover:bg-white/10 text-center font-medium">5 Band</button>
+                        <button onclick="setBands(6)" id="btn-6band" class="px-2.5 py-1.5 text-[13px] sm:text-[14px] rounded-btn border border-bordercol text-white hover:bg-white/10 text-center font-medium">6 Band</button>
+                    </div>
+                </div>
+
+                <!-- Visual Resistor Render Card -->
+                <div class="bg-elevated-card p-4 sm:p-8 rounded-card border border-bordercol/30 flex flex-col items-center justify-center min-h-[200px] sm:min-h-[220px] relative overflow-hidden w-full">
+                    <div class="w-full max-w-full overflow-x-auto flex items-center justify-center py-4">
+                        <div class="flex items-center justify-center min-w-[280px]">
+                            <!-- Left Wire Lead -->
+                            <div class="h-1.5 sm:h-2 w-10 sm:w-20 lg:w-24 resistor-lead rounded-l shrink"></div>
+                            
+                            <!-- Resistor Body -->
+                            <div class="w-56 sm:w-80 h-20 sm:h-28 resistor-body relative flex items-center justify-between px-3 sm:px-6 shadow-2xl shrink-0">
+                                <!-- Bulge highlights -->
+                                <div class="absolute left-0 top-0 bottom-0 w-3 sm:w-4 bg-white/10 rounded-l"></div>
+                                <div class="absolute right-0 top-0 bottom-0 w-3 sm:w-4 bg-white/10 rounded-r"></div>
+
+                                <!-- Color Bands Rendered Dynamically -->
+                                <div class="flex items-center justify-start gap-1 sm:gap-2 h-full py-0">
+                                    <div id="render-band-1" class="w-3.5 sm:w-5 h-full color-brown shadow-md"></div>
+                                    <div id="render-band-2" class="w-3.5 sm:w-5 h-full color-black shadow-md"></div>
+                                    <div id="render-band-3" class="w-3.5 sm:w-5 h-full color-red shadow-md hidden"></div>
+                                    <div id="render-band-multiplier" class="w-3.5 sm:w-5 h-full color-red shadow-md"></div>
+                                </div>
+                                
+                                <div class="flex items-center justify-end gap-1 sm:gap-2 h-full py-0">
+                                    <div id="render-band-tolerance" class="w-3.5 sm:w-5 h-full color-gold shadow-md"></div>
+                                    <div id="render-band-ppm" class="w-3.5 sm:w-5 h-full color-brown shadow-md hidden"></div>
+                                </div>
+                            </div>
+
+                            <!-- Right Wire Lead -->
+                            <div class="h-1.5 sm:h-2 w-10 sm:w-20 lg:w-24 resistor-lead rounded-r shrink"></div>
+                        </div>
+                    </div>
+
+                    <!-- Computed Quick Output Banner -->
+                    <div class="mt-2 sm:mt-4 text-center">
+                        <div class="text-[26px] sm:text-[32px] font-bold text-white tracking-wide font-mono" id="display-resistance">1.00 kΩ</div>
+                        <div class="text-[14px] sm:text-[16px] text-muted" id="display-tolerance-ppm">±5% Tolerance</div>
+                    </div>
+                </div>
+
+                <!-- Color Band Selection Pickers -->
+                <div class="bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 flex flex-col gap-4 w-full">
+                    <h2 class="text-[18px] sm:text-[20px] font-medium border-b border-bordercol/30 pb-2">Select Band Colors</h2>
+                    
+                    <div id="selectors-container" class="space-y-4 w-full">
+                        <!-- Dynamically populated band selectors -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Output Details & Specifications -->
+            <div class="lg:col-span-5 flex flex-col gap-6 w-full">
+                <div class="bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 space-y-4">
+                    <h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-bordercol/30 pb-2">Calculated Results</h2>
+
+                    <div class="space-y-3">
+                        <div class="bg-surface p-3 rounded-card border border-bordercol/20">
+                            <span class="text-[13px] sm:text-[14px] text-muted block">Nominal Resistance</span>
+                            <span class="text-[20px] sm:text-[23px] font-bold text-white font-mono break-words" id="res-nominal">1,000 Ω (1 kΩ)</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="bg-surface p-3 rounded-card border border-bordercol/20">
+                                <span class="text-[13px] sm:text-[14px] text-muted block">Minimum Limit</span>
+                                <span class="text-[15px] sm:text-[16px] font-bold text-white font-mono break-words" id="res-min">950 Ω</span>
+                            </div>
+                            <div class="bg-surface p-3 rounded-card border border-bordercol/20">
+                                <span class="text-[13px] sm:text-[14px] text-muted block">Maximum Limit</span>
+                                <span class="text-[15px] sm:text-[16px] font-bold text-white font-mono break-words" id="res-max">1,050 Ω</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-surface p-3 rounded-card border border-bordercol/20">
+                            <span class="text-[13px] sm:text-[14px] text-muted block">Tolerance</span>
+                            <span class="text-[15px] sm:text-[16px] font-bold text-white font-mono break-words" id="res-tolerance">±5% (Gold)</span>
+                        </div>
+
+                        <div id="row-ppm" class="bg-surface p-3 rounded-card border border-bordercol/20 hidden">
+                            <span class="text-[13px] sm:text-[14px] text-muted block">Temperature Coefficient</span>
+                            <span class="text-[15px] sm:text-[16px] font-bold text-white font-mono break-words" id="res-ppm">100 ppm/K (Brown)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reference Color Guide Table -->
+                <div class="bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 flex-1 w-full">
+                    <h2 class="text-[18px] sm:text-[20px] font-bold text-white mb-3">Color Code Legend</h2>
+                    <div class="overflow-x-auto w-full">
+                        <table class="w-full text-left text-[13px] sm:text-[14px] min-w-[300px]">
+                            <thead>
+                                <tr class="border-b border-bordercol text-muted">
+                                    <th class="py-1.5 px-1">Color</th>
+                                    <th class="py-1.5 px-1">Digit</th>
+                                    <th class="py-1.5 px-1">Multiplier</th>
+                                    <th class="py-1.5 px-1">Tolerance</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-bordercol/20 font-mono text-[12px] sm:text-[13px]">
+                                <tr><td class="py-1 px-1">Black</td><td class="px-1">0</td><td class="px-1">1 Ω</td><td class="px-1">-</td></tr>
+                                <tr><td class="py-1 px-1">Brown</td><td class="px-1">1</td><td class="px-1">10 Ω</td><td class="px-1">±1%</td></tr>
+                                <tr><td class="py-1 px-1">Red</td><td class="px-1">2</td><td class="px-1">100 Ω</td><td class="px-1">±2%</td></tr>
+                                <tr><td class="py-1 px-1">Orange</td><td class="px-1">3</td><td class="px-1">1 kΩ</td><td class="px-1">-</td></tr>
+                                <tr><td class="py-1 px-1">Yellow</td><td class="px-1">4</td><td class="px-1">10 kΩ</td><td class="px-1">-</td></tr>
+                                <tr><td class="py-1 px-1">Green</td><td class="px-1">5</td><td class="px-1">100 kΩ</td><td class="px-1">±0.5%</td></tr>
+                                <tr><td class="py-1 px-1">Blue</td><td class="px-1">6</td><td class="px-1">1 MΩ</td><td class="px-1">±0.25%</td></tr>
+                                <tr><td class="py-1 px-1">Violet</td><td class="px-1">7</td><td class="px-1">10 MΩ</td><td class="px-1">±0.1%</td></tr>
+                                <tr><td class="py-1 px-1">Grey</td><td class="px-1">8</td><td class="px-1">100 MΩ</td><td class="px-1">±0.05%</td></tr>
+                                <tr><td class="py-1 px-1">White</td><td class="px-1">9</td><td class="px-1">1 GΩ</td><td class="px-1">-</td></tr>
+                                <tr><td class="py-1 px-1">Gold</td><td class="px-1">-</td><td class="px-1">0.1 Ω</td><td class="px-1">±5%</td></tr>
+                                <tr><td class="py-1 px-1">Silver</td><td class="px-1">-</td><td class="px-1">0.01 Ω</td><td class="px-1">±10%</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- REVERSE LOOKUP SECTION -->
+        <section id="section-reverse" class="lg:col-span-12 hidden grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+            <div class="lg:col-span-6 bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 space-y-6">
+                <h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-bordercol/30 pb-2">Calculate Color Bands from Resistance</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[14px] text-muted mb-1">Resistance Value</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="reverse-val" value="4.7" step="any" min="0" 
+                                   class="flex-1 bg-[#E9ECEF] text-surface font-mono px-3 py-2 rounded-input border border-[#CED4DA] focus:outline-none focus:ring-2 focus:ring-white">
+                            <select id="reverse-unit" class="bg-[#E9ECEF] text-surface font-mono px-3 py-2 rounded-input border border-[#CED4DA]">
+                                <option value="1">Ω</option>
+                                <option value="1000" selected>kΩ</option>
+                                <option value="1000000">MΩ</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[14px] text-muted mb-1">Bands</label>
+                        <select id="reverse-bands" class="w-full bg-[#E9ECEF] text-surface font-mono px-3 py-2 rounded-input border border-[#CED4DA]">
+                            <option value="3">3 Band (20% standard)</option>
+                            <option value="4" selected>4 Band (5% standard)</option>
+                            <option value="5">5 Band (Precision 1%)</option>
+                        </select>
+                    </div>
+
+                    <button onclick="calculateReverse()" class="w-full py-2.5 bg-white text-surface font-bold rounded-btn hover:bg-gray-200 transition-colors">
+                        Convert to Color Code
+                    </button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-bordercol/30 pb-2 mb-4">Closest Standard Color Match</h2>
+                    <div id="reverse-output" class="space-y-4">
+                        <div class="text-muted">Enter a value and click calculate.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SMD CALCULATOR SECTION -->
+        <section id="section-smd" class="lg:col-span-12 hidden grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+            <div class="lg:col-span-6 bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 space-y-6">
+                <h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-bordercol/30 pb-2">SMD Resistor Code Decoder</h2>
+                <p class="text-[14px] text-muted">Supports 3-digit, 4-digit, and EIA-96 codes (e.g. 103, 4702, 01A, 47R, R050).</p>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-[14px] text-muted mb-1">SMD Code</label>
+                        <input type="text" id="smd-input" value="103" placeholder="e.g. 103, 4702, 01C" 
+                               class="w-full uppercase bg-[#E9ECEF] text-surface font-mono text-[18px] sm:text-[20px] px-3 py-2 rounded-input border border-[#CED4DA] focus:outline-none focus:ring-2 focus:ring-white">
+                    </div>
+
+                    <button onclick="decodeSMD()" class="w-full py-2.5 bg-white text-surface font-bold rounded-btn hover:bg-gray-200 transition-colors">
+                        Decode SMD Code
+                    </button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-elevated-card p-4 sm:p-6 rounded-card border border-bordercol/30 space-y-4">
+                <h2 class="text-[18px] sm:text-[20px] font-bold text-white border-b border-bordercol/30 pb-2">SMD Results</h2>
+                
+                <div id="smd-result-box" class="space-y-3">
+                    <div class="bg-surface p-4 rounded-card border border-bordercol/20">
+                        <span class="text-[14px] text-muted block">Resistance Value</span>
+                        <span class="text-[20px] sm:text-[23px] font-bold text-white font-mono break-words" id="smd-res-value">10,000 Ω (10 kΩ)</span>
+                    </div>
+
+                    <div class="bg-surface p-4 rounded-card border border-bordercol/20">
+                        <span class="text-[14px] text-muted block">Code Type</span>
+                        <span class="text-[15px] sm:text-[16px] font-bold text-white" id="smd-res-type">3-Digit Standard (5% Tolerance)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-8 pt-4 border-t border-bordercol text-center text-muted text-[14px]">
+        <p>© 2026 Resistor Color Code Calculator · Built for Electronics Engineers & Hobbyists</p>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Color Definitions Token System
+        const COLORS = {
+            black:   { name: 'Black',   val: 0, mult: 1,         tol: null,   ppm: null,    hex: '#000000', css: 'color-black' },
+            brown:   { name: 'Brown',   val: 1, mult: 10,        tol: 1,      ppm: 100,     hex: '#8B4513', css: 'color-brown' },
+            red:     { name: 'Red',     val: 2, mult: 100,       tol: 2,      ppm: 50,      hex: '#dc3545', css: 'color-red' },
+            orange:  { name: 'Orange',  val: 3, mult: 1000,      tol: null,   ppm: 15,      hex: '#fd7e14', css: 'color-orange' },
+            yellow:  { name: 'Yellow',  val: 4, mult: 10000,     tol: null,   ppm: 25,      hex: '#ffc107', css: 'color-yellow' },
+            green:   { name: 'Green',   val: 5, mult: 100000,    tol: 0.5,    ppm: 20,      hex: '#28a745', css: 'color-green' },
+            blue:    { name: 'Blue',    val: 6, mult: 1000000,   tol: 0.25,   ppm: 10,      hex: '#007bff', css: 'color-blue' },
+            violet:  { name: 'Violet',  val: 7, mult: 10000000,  tol: 0.1,    ppm: 5,       hex: '#6f42c1', css: 'color-violet' },
+            grey:    { name: 'Grey',    val: 8, mult: 100000000, tol: 0.05,   ppm: 1,       hex: '#6c757d', css: 'color-grey' },
+            white:   { name: 'White',   val: 9, mult: 1000000000,tol: null,   ppm: null,    hex: '#ffffff', css: 'color-white' },
+            gold:    { name: 'Gold',    val: -1,mult: 0.1,       tol: 5,      ppm: null,    hex: '#d4af37', css: 'color-gold' },
+            silver:  { name: 'Silver',  val: -2,mult: 0.01,      tol: 10,     ppm: null,    hex: '#c0c0c0', css: 'color-silver' }
+        };
+
+        // App State
+        let currentBands = 4;
+        let bandState = {
+            b1: 'brown',
+            b2: 'black',
+            b3: 'red',
+            mult: 'red',
+            tol: 'gold',
+            ppm: 'brown'
+        };
+
+        // Initialize App
+        window.onload = function() {
+            renderSelectors();
+            calculateResistor();
+        };
+
+        // Tab Switcher Logic
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active', 'text-white'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.add('text-muted'));
+            
+            document.getElementById(`tab-${tab}`).classList.add('active', 'text-white');
+            document.getElementById(`tab-${tab}`).classList.remove('text-muted');
+
+            document.getElementById('section-color').classList.add('hidden');
+            document.getElementById('section-reverse').classList.add('hidden');
+            document.getElementById('section-smd').classList.add('hidden');
+
+            document.getElementById(`section-${tab}`).classList.remove('hidden');
+        }
+
+        // Change Band Count (3, 4, 5, 6)
+        function setBands(num) {
+            currentBands = num;
+            
+            ['3', '4', '5', '6'].forEach(b => {
+                const btn = document.getElementById(`btn-${b}band`);
+                if (parseInt(b) === num) {
+                    btn.className = "px-3 py-1 text-[14px] rounded-btn border border-bordercol bg-white text-surface font-bold";
+                } else {
+                    btn.className = "px-3 py-1 text-[14px] rounded-btn border border-bordercol text-white hover:bg-white/10";
+                }
+            });
+
+            // Toggle Visual Bands
+            document.getElementById('render-band-3').classList.toggle('hidden', num <= 4);
+            document.getElementById('render-band-tolerance').classList.toggle('hidden', num === 3);
+            document.getElementById('render-band-ppm').classList.toggle('hidden', num !== 6);
+            document.getElementById('row-ppm').classList.toggle('hidden', num !== 6);
+
+            renderSelectors();
+            calculateResistor();
+        }
+
+        // Render Color Selector Buttons
+        function renderSelectors() {
+            const container = document.getElementById('selectors-container');
+            container.innerHTML = '';
+
+            const bandConfigs = [
+                { id: 'b1', label: '1st Digit', filter: c => COLORS[c].val >= 0 },
+                { id: 'b2', label: '2nd Digit', filter: c => COLORS[c].val >= 0 },
+                ...(currentBands >= 5 ? [{ id: 'b3', label: '3rd Digit', filter: c => COLORS[c].val >= 0 }] : []),
+                { id: 'mult', label: 'Multiplier', filter: c => COLORS[c].mult !== null },
+                ...(currentBands >= 4 ? [{ id: 'tol', label: 'Tolerance', filter: c => COLORS[c].tol !== null }] : []),
+                ...(currentBands === 6 ? [{ id: 'ppm', label: 'Temp. Coefficient (PPM)', filter: c => COLORS[c].ppm !== null }] : [])
+            ];
+
+            bandConfigs.forEach(config => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'space-y-1.5 w-full';
+                
+                const label = document.createElement('label');
+                label.className = 'text-[14px] text-muted block font-medium';
+                label.innerText = config.label;
+                wrapper.appendChild(label);
+
+                const swatchGroup = document.createElement('div');
+                swatchGroup.className = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-6 gap-2 w-full';
+
+                Object.keys(COLORS).filter(config.filter).forEach(colorKey => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `swatch-btn h-9 min-h-[36px] w-full text-[12px] sm:text-[13px] font-medium rounded-btn flex items-center justify-center border border-bordercol/30 ${COLORS[colorKey].css} ${bandState[config.id] === colorKey ? 'selected' : ''}`;
+                    btn.innerText = COLORS[colorKey].name;
+                    btn.onclick = () => {
+                        bandState[config.id] = colorKey;
+                        renderSelectors();
+                        calculateResistor();
+                    };
+                    swatchGroup.appendChild(btn);
+                });
+
+                wrapper.appendChild(swatchGroup);
+                container.appendChild(wrapper);
+            });
+        }
+
+        // Calculate and Update UI Results
+        function calculateResistor() {
+            // Update Rendered Colors
+            document.getElementById('render-band-1').className = `w-4 sm:w-5 h-full ${COLORS[bandState.b1].css} shadow-md`;
+            document.getElementById('render-band-2').className = `w-4 sm:w-5 h-full ${COLORS[bandState.b2].css} shadow-md`;
+            document.getElementById('render-band-3').className = `w-4 sm:w-5 h-full ${COLORS[bandState.b3].css} shadow-md ${currentBands <= 4 ? 'hidden' : ''}`;
+            document.getElementById('render-band-multiplier').className = `w-4 sm:w-5 h-full ${COLORS[bandState.mult].css} shadow-md`;
+            document.getElementById('render-band-tolerance').className = `w-4 sm:w-5 h-full ${COLORS[bandState.tol].css} shadow-md ml-4 sm:ml-6 ${currentBands === 3 ? 'hidden' : ''}`;
+            document.getElementById('render-band-ppm').className = `w-4 sm:w-5 h-full ${COLORS[bandState.ppm].css} shadow-md ${currentBands === 6 ? '' : 'hidden'}`;
+
+            // Calculate Value
+            let digits = "";
+            digits += COLORS[bandState.b1].val.toString();
+            digits += COLORS[bandState.b2].val.toString();
+            if (currentBands >= 5) {
+                digits += COLORS[bandState.b3].val.toString();
+            }
+
+            const baseVal = parseInt(digits, 10);
+            const multiplier = COLORS[bandState.mult].mult;
+            const totalResistance = baseVal * multiplier;
+            const toleranceVal = currentBands === 3 ? 20 : COLORS[bandState.tol].tol;
+
+            const formattedValue = formatOhms(totalResistance);
+            const toleranceText = `±${toleranceVal}%`;
+
+            document.getElementById('display-resistance').innerText = formattedValue;
+            document.getElementById('display-tolerance-ppm').innerText = `${toleranceText} Tolerance ${currentBands === 6 ? `· ${COLORS[bandState.ppm].ppm} ppm/K` : ''}`;
+
+            document.getElementById('res-nominal').innerText = `${totalResistance.toLocaleString()} Ω (${formattedValue})`;
+            
+            const minVal = totalResistance * (1 - toleranceVal / 100);
+            const maxVal = totalResistance * (1 + toleranceVal / 100);
+
+            document.getElementById('res-min').innerText = formatOhms(minVal);
+            document.getElementById('res-max').innerText = formatOhms(maxVal);
+            document.getElementById('res-tolerance').innerText = currentBands === 3 ? `±20% (None)` : `${toleranceText} (${COLORS[bandState.tol].name})`;
+
+            if (currentBands === 6) {
+                document.getElementById('res-ppm').innerText = `${COLORS[bandState.ppm].ppm} ppm/K (${COLORS[bandState.ppm].name})`;
+            }
+        }
+
+        // Format Resistance helper
+        function formatOhms(ohms) {
+            if (ohms >= 1e9) return (ohms / 1e9).toFixed(2).replace(/\.00$/, '') + ' GΩ';
+            if (ohms >= 1e6) return (ohms / 1e6).toFixed(2).replace(/\.00$/, '') + ' MΩ';
+            if (ohms >= 1e3) return (ohms / 1e3).toFixed(2).replace(/\.00$/, '') + ' kΩ';
+            return ohms.toFixed(2).replace(/\.00$/, '') + ' Ω';
+        }
+
+        // REVERSE LOOKUP CALCULATOR
+        function calculateReverse() {
+            const valInput = parseFloat(document.getElementById('reverse-val').value);
+            const unitMult = parseFloat(document.getElementById('reverse-unit').value);
+            const bands = parseInt(document.getElementById('reverse-bands').value, 10);
+
+            if (isNaN(valInput) || valInput <= 0) {
+                document.getElementById('reverse-output').innerHTML = '<div class="text-red-400">Please enter a valid positive number.</div>';
+                return;
+            }
+
+            const targetOhms = valInput * unitMult;
+            let strDigits = "";
+            let multExp = 0;
+
+            // Normalize resistance to scientific notation
+            let numDigits = bands >= 5 ? 3 : 2;
+            let scaledMantissa = (parseFloat(mantissa) * Math.pow(10, numDigits - 1)).toFixed(0);
+            
+            // Adjust multiplier power
+            let finalMultExp = multExp - (numDigits - 1);
+
+            let digitsArray = scaledMantissa.padStart(numDigits, '0').split('');
+
+            // Map Digits to Colors
+            let matchedColors = [];
+            let isValid = true;
+
+            digitsArray.forEach(d => {
+                let digitVal = parseInt(d, 10);
+                let colorEntry = Object.keys(COLORS).find(k => COLORS[k].val === digitVal);
+                if (colorEntry) matchedColors.push(colorEntry);
+                else isValid = false;
+            });
+
+            // Map Multiplier
+            let multColor = Object.keys(COLORS).find(k => Math.abs(COLORS[k].mult - Math.pow(10, finalMultExp)) < 0.0001);
+
+            if (!isValid || !multColor) {
+                document.getElementById('reverse-output').innerHTML = `
+                    <div class="text-white">Unable to calculate exact standard color bands for ${formatOhms(targetOhms)}. Standard values use standard E-series notation.</div>
+                `;
+                return;
+            }
+
+            // Generate Output Markup
+            let html = `
+                <div class="bg-surface p-4 rounded-card border border-bordercol/20 space-y-3">
+                    <span class="text-[14px] text-muted block">Color Band Sequence (${bands} Band):</span>
+                    <div class="flex items-center gap-2 flex-wrap">
+            `;
+
+            matchedColors.forEach((col, idx) => {
+                html += `<span class="px-3 py-1.5 text-[14px] font-bold rounded-btn ${COLORS[col].css}">${idx + 1}: ${COLORS[col].name} (${COLORS[col].val})</span>`;
+            });
+
+            html += `<span class="px-3 py-1.5 text-[14px] font-bold rounded-btn ${COLORS[multColor].css}">Multiplier: ${COLORS[multColor].name}</span>`;
+            if (bands === 3) {
+                html += `<span class="px-3 py-1.5 text-[14px] font-bold rounded-btn color-none">Tolerance: Standard (±20%)</span>`;
+            } else {
+                html += `<span class="px-3 py-1.5 text-[14px] font-bold rounded-btn color-gold">Tolerance: Gold (±5%)</span>`;
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('reverse-output').innerHTML = html;
+        }
+
+        // SMD CODE CALCULATOR
+        function decodeSMD() {
+            const rawCode = document.getElementById('smd-input').value.trim().toUpperCase();
+            const resValEl = document.getElementById('smd-res-value');
+            const resTypeEl = document.getElementById('smd-res-type');
+
+            if (!rawCode) {
+                resValEl.innerText = "Invalid Code";
+                resTypeEl.innerText = "Please enter an SMD code.";
+                return;
+            }
+
+            // EIA-96 Lookup Table
+            const eia96Table = {
+                "01": 100, "02": 102, "03": 105, "04": 107, "05": 110, "06": 113, "07": 115, "08": 118, "09": 121, "10": 124,
+                "11": 127, "12": 130, "13": 133, "14": 137, "15": 140, "16": 143, "17": 147, "18": 150, "19": 154, "20": 158,
+                "21": 162, "22": 165, "23": 169, "24": 174, "25": 178, "26": 182, "27": 187, "28": 191, "29": 196, "30": 200,
+                "31": 205, "32": 210, "33": 215, "34": 221, "35": 226, "36": 232, "37": 237, "38": 243, "39": 249, "40": 255,
+                "41": 261, "42": 267, "43": 274, "44": 280, "45": 287, "46": 294, "47": 301, "48": 309, "49": 316, "50": 324,
+                "51": 332, "52": 340, "53": 348, "54": 357, "55": 365, "56": 374, "57": 383, "58": 392, "59": 402, "60": 412,
+                "61": 422, "62": 432, "63": 442, "64": 453, "65": 464, "66": 475, "67": 487, "68": 499, "69": 511, "70": 523,
+                "71": 536, "72": 549, "73": 562, "74": 576, "75": 590, "76": 604, "77": 619, "78": 634, "79": 649, "80": 665,
+                "81": 681, "82": 698, "83": 715, "84": 732, "85": 750, "86": 768, "87": 787, "88": 806, "89": 825, "90": 845,
+                "91": 866, "92": 887, "93": 909, "94": 931, "95": 953, "96": 976
+            };
+
+            const eia96Mult = {
+                'Z': 0.001, 'Y': 0.01, 'X': 0.1, 'A': 1, 'B': 10, 'C': 100, 'D': 1000, 'E': 10000, 'F': 100000
+            };
+
+            // 1. Check for 'R' notation (e.g. 47R, R050, 4R7)
+            if (rawCode.includes('R')) {
+                let valStr = rawCode.replace('R', '.');
+                let ohms = parseFloat(valStr);
+                if (!isNaN(ohms)) {
+                    resValEl.innerText = `${ohms} Ω (${formatOhms(ohms)})`;
+                    resTypeEl.innerText = "Standard Decimal 'R' Notation";
+                    return;
+                }
+            }
+
+            // 2. Check 3-digit Code (e.g., 103 -> 10 * 10^3 = 10k)
+            if (/^\d{3}$/.test(rawCode)) {
+                let base = parseInt(rawCode.substring(0, 2), 10);
+                let exp = parseInt(rawCode.substring(2, 3), 10);
+                let ohms = base * Math.pow(10, exp);
+                resValEl.innerText = `${ohms.toLocaleString()} Ω (${formatOhms(ohms)})`;
+                resTypeEl.innerText = "3-Digit Standard Code (5% Tolerance)";
+                return;
+            }
+
+            // 3. Check 4-digit Code (e.g., 4702 -> 470 * 10^2 = 47k)
+            if (/^\d{4}$/.test(rawCode)) {
+                let base = parseInt(rawCode.substring(0, 3), 10);
+                let exp = parseInt(rawCode.substring(3, 4), 10);
+                let ohms = base * Math.pow(10, exp);
+                resValEl.innerText = `${ohms.toLocaleString()} Ω (${formatOhms(ohms)})`;
+                resTypeEl.innerText = "4-Digit Precision Code (1% Tolerance)";
+                return;
+            }
+
+            // 4. Check EIA-96 Code (e.g., 01C -> 100 * 100 = 10k)
+            if (/^\d{2}[A-Z]$/.test(rawCode)) {
+                let codeNum = rawCode.substring(0, 2);
+                let letter = rawCode.substring(2, 3);
+                if (eia96Table[codeNum] && eia96Mult[letter] !== undefined) {
+                    let ohms = eia96Table[codeNum] * eia96Mult[letter];
+                    resValEl.innerText = `${ohms.toLocaleString()} Ω (${formatOhms(ohms)})`;
+                    resTypeEl.innerText = "EIA-96 High-Precision 1% Code";
+                    return;
+                }
+            }
+
+            // Fallback error
+            resValEl.innerText = "Invalid SMD Format";
+            resTypeEl.innerText = "Could not decode code format. Check code string.";
+        }
+    </script>
+</body>
+</html>
